@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>For You Bebo</title>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Poppins:wght@400;600&display=swap');
+
+        :root {
+            /* Deep, romantic color palette */
+            --bg-dark: #1a050a; /* Deep plum/burgundy dark background */
+            --bg-pink: #ffe6eb;
+            --text-light: #fdfaf5;
+            --text-dark: #333333;
+            --draw-color: #ff4d6d;
+            --serif-font: 'Playfair Display', serif;
+            --script-font: 'Great Vibes', cursive;
+            --poppins: 'Poppins', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            overflow: hidden; 
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            font-family: var(--poppins);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .slide-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start; /* Changed to flex-start for safe scrolling on small devices */
+            align-items: center;
+            transition: transform 1.2s cubic-bezier(0.65, 0, 0.35, 1);
+            z-index: 10;
+            background-color: var(--bg-dark);
+            overflow-x: hidden;
+            overflow-y: auto; /* Allows scrolling if content is too tall */
+            padding: 40px 15px;
+        }
+
+        /* Safe content wrapper to ensure perfect centering without cutting off */
+        .screen-content {
+            margin: auto; 
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 1200px;
+        }
+
+        /* Initial off-screen positions for the multi-directional flow */
+        #screen-question { transform: translate(0, 0); z-index: 100; }
+        #screen-gws      { transform: translateY(-100%); z-index: 90; background-color: var(--bg-pink); color: var(--text-dark); justify-content: center;}
+        #screen-main     { transform: translateY(100%); z-index: 80; background-color: var(--bg-pink); color: var(--text-dark); }
+        #screen-message  { transform: translateX(100%); z-index: 70; background: linear-gradient(to bottom, #1a050a, #2a0010); }
+        #screen-scratch  { transform: translateX(-100%); z-index: 60; background: linear-gradient(135deg, #4a001a, #1a000a); overflow: hidden; padding: 0;}
+        #screen-hold     { transform: translateY(-100%); z-index: 50; background: #1a000a; transition: background 2s ease, transform 1.2s cubic-bezier(0.65, 0, 0.35, 1); }
+        #screen-breathe  { transform: translateY(100%); z-index: 40; background: #240b13;}
+        #screen-meter    { transform: translateX(100%); z-index: 35; background: #2a0010; }
+        #screen-checklist{ transform: translateX(-100%); z-index: 30; background: var(--bg-pink); color: var(--text-dark); }
+        #screen-night    { transform: translateY(100%); z-index: 20; background: linear-gradient(to top, #080815, #020205); overflow: hidden; justify-content: center;}
+
+        .btn {
+            background: transparent; color: var(--text-light); border: 2px solid var(--text-light);
+            padding: clamp(10px, 3vw, 15px) clamp(20px, 5vw, 40px); font-size: clamp(16px, 4vw, 20px); 
+            cursor: pointer; border-radius: 8px; font-family: var(--poppins); transition: 0.3s; 
+            text-transform: uppercase; letter-spacing: 1.5px; margin: 10px; display: inline-block; 
+            backdrop-filter: blur(5px); text-decoration: none; text-align: center;
+        }
+        .btn:hover { background: var(--text-light); color: var(--bg-dark); transform: scale(1.05); }
+        .btn-pink { color: var(--draw-color); border-color: var(--draw-color); }
+        .btn-pink:hover { background: var(--draw-color); color: #fff; border-color: transparent; box-shadow: 0 0 15px rgba(255, 77, 109, 0.5);}
+        .btn-solid-pink { background: var(--draw-color); color: #fff; border-color: var(--draw-color); box-shadow: 0 4px 15px rgba(255,77,109,0.4); }
+        .btn-solid-pink:hover { background: #d90429; border-color: #d90429; transform: scale(1.05); }
+
+        /* Animation for Next Buttons to ensure they are noticed */
+        @keyframes popInBtn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .show-next-btn {
+            display: block !important;
+            animation: popInBtn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            margin-top: 30px;
+            z-index: 1000;
+        }
+
+        .question-text { font-size: clamp(28px, 6vw, 40px); font-family: var(--serif-font); text-align: center; margin-bottom: 30px; padding: 0 20px; }
+        .gws-text { font-family: var(--serif-font); font-size: clamp(40px, 8vw, 80px); letter-spacing: 4px; text-align: center; font-weight: bold;}
+
+        .falling-text-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: hidden; }
+        .fall-item { position: absolute; color: #ff99ac; font-family: var(--script-font); opacity: 0.5; animation: fall linear infinite; }
+        @keyframes fall {
+            0% { transform: translateY(-50px) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(100vh) rotate(20deg); opacity: 0; }
+        }
+
+        .main-layout { display: flex; width: 100%; min-height: 100vh; align-items: stretch; justify-content: space-between; z-index: 5; position: relative;}
+        .side-panel { position: relative; width: 25%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 50px; }
+        .vertical-rope { position: absolute; top: -5%; bottom: -5%; left: 50%; transform: translateX(-50%); width: 3px; background: linear-gradient(180deg, #888, #fff, #a0a0a0, #fff, #888); box-shadow: 2px 0 5px rgba(0,0,0,0.2); }
+        .polaroid-col { display: flex; flex-direction: column; gap: clamp(20px, 4vw, 50px); z-index: 2; margin-top: 20px; }
+        
+        .polaroid {
+            position: relative; width: clamp(80px, 16vw, 200px); height: clamp(100px, 20vw, 250px);
+            background: #fff; padding: clamp(4px, 1vw, 8px) clamp(4px, 1vw, 8px) clamp(15px, 3vw, 35px) clamp(4px, 1vw, 8px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3); transform-origin: center center; border-radius: 2px; transition: transform 0.3s;
+        }
+        .polaroid:hover { z-index: 10 !important; animation-play-state: paused; transform: scale(1.15) rotate(0deg) !important; box-shadow: 0 15px 30px rgba(0,0,0,0.4);}
+        .polaroid img { width: 100%; height: 100%; object-fit: cover; filter: sepia(15%) contrast(95%); border: 1px solid #eee; }
+        
+        .silver-clip-side { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: clamp(8px, 1.5vw, 15px); height: clamp(12px, 2vw, 20px); background: linear-gradient(to bottom, #f0f0f0, #999); border-radius: 3px; box-shadow: 0 2px 4px rgba(0,0,0,0.4); z-index: 2; }
+
+        .pin-left:nth-child(1) { transform: rotate(-5deg); margin-left: 10px; animation: gentleSwing 4s infinite alternate ease-in-out;}
+        .pin-left:nth-child(2) { transform: rotate(8deg); margin-left: -15px; animation: gentleSwing2 3.5s infinite alternate ease-in-out;}
+        .pin-left:nth-child(3) { transform: rotate(-6deg); margin-left: 5px; animation: gentleSwing 4.5s infinite alternate ease-in-out;}
+        
+        .pin-right:nth-child(1) { transform: rotate(6deg); margin-left: -10px; animation: gentleSwing2 4s infinite alternate ease-in-out;}
+        .pin-right:nth-child(2) { transform: rotate(-7deg); margin-left: 15px; animation: gentleSwing 3.5s infinite alternate ease-in-out;}
+        .pin-right:nth-child(3) { transform: rotate(5deg); margin-left: -5px; animation: gentleSwing2 4.5s infinite alternate ease-in-out;}
+
+        @keyframes gentleSwing { 0% { transform: rotate(-4deg); } 100% { transform: rotate(4deg); } }
+        @keyframes gentleSwing2 { 0% { transform: rotate(4deg); } 100% { transform: rotate(-4deg); } }
+
+        .center-panel { width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 10px; }
+        .bot-scene { position: relative; width: 100%; max-width: 350px; height: 80px; margin-bottom: 20px; overflow: hidden; }
+        .anim-bot { position: absolute; left: -80px; top: 10px; font-size: clamp(40px, 6vw, 60px); opacity: 0; transition: all 1.5s ease; z-index: 3; }
+        .anim-crayon { position: absolute; left: 50px; top: 35px; font-size: clamp(20px, 3vw, 30px); opacity: 0; transition: all 1.5s ease; z-index: 2; }
+        .draw-text { position: absolute; left: 80px; top: 20px; font-family: var(--script-font); font-size: clamp(35px, 6vw, 55px); color: var(--draw-color); white-space: nowrap; overflow: hidden; width: 0; border-right: 2px solid transparent; z-index: 1; }
+
+        .typewriter-wrapper { width: 100%; min-height: 200px; display: flex; align-items: flex-start; justify-content: center; margin: 0 auto; padding-bottom: 30px;}
+        #typewriter-text { text-align: center; font-family: var(--serif-font); font-size: clamp(14px, 2.5vw, 24px); line-height: 1.8; color: var(--text-dark); text-shadow: 0 1px 1px rgba(255,255,255,0.5);}
+        #main-next { display: none; margin-top: 20px; margin-bottom: 50px;} /* Extra margin for scroll safety */
+
+        .saiyaara-container { margin-bottom: 30px; min-height: 200px; display: flex; flex-direction: column; justify-content: center;}
+        .saiyaara-line { font-family: var(--script-font); font-size: clamp(28px, 6vw, 45px); color: var(--text-light); line-height: 1.7; opacity: 0; transform: translateY(30px) scale(0.9); text-shadow: 0 2px 4px rgba(0,0,0,0.5);}
+        .i-love-you { font-family: var(--serif-font); font-size: clamp(35px, 8vw, 70px); font-weight: bold; color: var(--draw-color); letter-spacing: 3px; margin-bottom: 40px; opacity: 0; text-shadow: 0 0 20px rgba(255,77,109,0.3);}
+        
+        .animate-saiyaara .line-1 { animation: popUpText 1s 0.5s forwards cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .animate-saiyaara .line-2 { animation: popUpText 1s 2.0s forwards cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .animate-saiyaara .line-3 { animation: popUpText 1s 3.5s forwards cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .animate-saiyaara .i-love-you { opacity: 1; transition: opacity 1.5s 4.5s; }
+        @keyframes popUpText { 0% { opacity: 0; transform: translateY(40px) scale(0.8); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+        
+        .action-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-bottom: 40px; position: relative; opacity: 0; }
+        .animate-saiyaara .action-row { opacity: 1; transition: opacity 1s 5.5s;}
+
+        .hug-arm { 
+            position: fixed; top: 25%; width: 55vw; max-width: 500px; height: clamp(150px, 30vh, 350px); 
+            background: linear-gradient(90deg, #ff7b9c, #ff4d6d); z-index: 300; transition: 0.8s cubic-bezier(0.4, 0, 0.2, 1); 
+            box-shadow: 0 0 50px rgba(255,77,109,0.5); opacity: 0.95; pointer-events: none;
+        }
+        .arm-left { left: -100%; border-radius: 0 150px 150px 0; border-right: 5px solid rgba(255,255,255,0.3);}
+        .arm-right { right: -100%; border-radius: 150px 0 0 150px; border-left: 5px solid rgba(255,255,255,0.3);}
+        .hugging .arm-left { left: -5%; } 
+        .hugging .arm-right { right: -5%; }
+        .hug-heart { 
+            position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0); 
+            font-size: clamp(120px, 25vw, 250px); z-index: 301; transition: 0.5s; opacity: 0; filter: drop-shadow(0 0 40px #ff4d6d);
+            pointer-events: none;
+        }
+        .hugging .hug-heart { transform: translate(-50%, -50%) scale(1); opacity: 1; transition-delay: 0.6s; animation: pulse 1s infinite; }
+
+        .kiss-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 500; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; opacity: 0; transition: opacity 0.5s; background: rgba(26, 5, 10, 0.85); backdrop-filter: blur(8px);
+        }
+        .kissing-active .kiss-overlay { opacity: 1; }
+        .kiss-text {
+            font-family: var(--script-font); font-size: clamp(30px, 6vw, 55px); color: var(--bg-pink); text-align: center; padding: 0 20px;
+            text-shadow: 0 0 20px rgba(255, 77, 109, 0.8); margin-top: 30px; line-height: 1.4;
+        }
+        .kiss-fly-big { font-size: clamp(80px, 15vw, 150px); filter: drop-shadow(0 0 20px red); opacity: 0; }
+        .kissing-active .kiss-fly-big { animation: flyKissUp 4s ease-out forwards; }
+        @keyframes flyKissUp {
+            0% { transform: translateY(40vh) scale(0.5); opacity: 0; }
+            15% { opacity: 1; transform: translateY(10vh) scale(1.1); }
+            85% { opacity: 1; transform: translateY(-10vh) scale(1.1); }
+            100% { transform: translateY(-50vh) scale(2); opacity: 0; }
+        }
+
+        #scratch-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: crosshair; touch-action: none; }
+        .scratch-behind { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; text-align: center; width: 90%; }
+        .scratch-behind h2 { color: #ff4d6d; font-family: var(--serif-font); font-size: clamp(24px, 5vw, 40px); margin-bottom: 20px; text-shadow: 0 0 15px rgba(255,77,109,0.4);}
+        .scratch-behind p { font-size: clamp(16px, 3vw, 24px); color: #fff; }
+        #scratch-next { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); z-index: 1000; display: none; } /* Guaranteed visibility */
+
+        .thumb-icon { font-size: 100px; margin-bottom: 30px; opacity: 0.8; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); cursor: pointer;}
+        .hold-instruction { font-size: clamp(18px, 4vw, 26px); text-align: center; max-width: 80%; line-height: 1.5; color: #ccc;}
+        .hold-hidden-text { font-size: clamp(26px, 5vw, 40px); font-family: var(--serif-font); color: white; opacity: 0; transition: 1s; position: absolute; top: 25%; text-align: center; padding: 0 20px; text-shadow: 0 0 20px rgba(255,255,255,0.5);}
+        .holding { background: #5a0016 !important; }
+        .holding .thumb-icon { opacity: 1; filter: drop-shadow(0 0 40px #ff4d6d); color: #ff4d6d; }
+        
+        .breathe-circle { width: clamp(150px, 30vw, 250px); height: clamp(150px, 30vw, 250px); border-radius: 50%; background: radial-gradient(circle, #ff99ac, #ff4d6d); display: flex; justify-content: center; align-items: center; text-align: center; font-size: clamp(20px, 4vw, 30px); color: white; font-weight: bold; box-shadow: 0 0 40px rgba(255, 77, 109, 0.5); animation: breatheAnim 8s infinite ease-in-out; margin-bottom: 50px; }
+        @keyframes breatheAnim { 0% { transform: scale(1); box-shadow: 0 0 20px rgba(255,77,109,0.3); } 50% { transform: scale(1.5); box-shadow: 0 0 80px rgba(255,77,109,0.9); } 100% { transform: scale(1); box-shadow: 0 0 20px rgba(255,77,109,0.3); } }
+        
+        .meter-title { font-size: clamp(24px, 5vw, 35px); font-family: var(--serif-font); color: var(--text-light); text-align: center; margin-bottom: 40px; padding: 0 20px; text-shadow: 0 2px 5px rgba(0,0,0,0.5); transition: 0.5s ease; }
+        .meter-container { width: 80%; max-width: 500px; display: flex; flex-direction: column; align-items: center; gap: 20px; z-index: 5;}
+        #meter-value { font-size: clamp(30px, 6vw, 45px); font-weight: bold; color: var(--bg-pink); transition: 0.3s; font-family: var(--poppins);}
+        
+        /* Fixed compatibility warning for appearance */
+        input[type="range"] {
+            -webkit-appearance: none; appearance: none; width: 100%; height: 15px; background: rgba(255, 255, 255, 0.2); border-radius: 10px; outline: none; transition: 0.5s;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 35px; height: 35px; border-radius: 50%; background: #fff; cursor: pointer; transition: 0.3s; box-shadow: 0 0 10px rgba(255, 77, 109, 0.5); border: 3px solid var(--draw-color);
+        }
+        .broken-slider { background: linear-gradient(90deg, #ff4d6d, #ff99ac) !important; box-shadow: 0 0 20px rgba(255,77,109,0.6); }
+        .broken-slider::-webkit-slider-thumb { transform: scale(1.3); background: #ff4d6d; border-color: #fff;}
+        
+        .floating-heart { position: absolute; font-size: clamp(20px, 4vw, 40px); color: var(--draw-color); opacity: 0; pointer-events: none; z-index: 10;}
+        @keyframes floatHeartBurst {
+            0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+            100% { transform: translate(var(--dx), var(--dy)) scale(1.5) rotate(var(--rot)); opacity: 0; }
+        }
+
+        .check-title { font-size: clamp(30px, 6vw, 45px); font-family: var(--serif-font); color: #d90429; margin-bottom: 40px; text-align: center; width: 100%;}
+        .checklist-box { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 600px; padding: 0 20px; margin-bottom: 40px;}
+        .check-item { 
+            display: flex; align-items: center; font-size: clamp(16px, 4vw, 22px); cursor: pointer; 
+            background: #ffffff; color: var(--text-dark); padding: 18px; border-radius: 10px; transition: 0.3s; 
+            border: 1px solid rgba(255,77,109,0.3); box-shadow: 0 4px 15px rgba(255,77,109,0.1);
+        }
+        .check-item:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,77,109,0.2); }
+        .check-item input[type="checkbox"] { width: 25px; height: 25px; margin-right: 20px; accent-color: var(--draw-color); cursor: pointer; flex-shrink: 0;}
+        .check-text { transition: all 0.4s ease; }
+        .check-item input[type="checkbox"]:checked + .check-text { text-decoration: line-through; color: #a0a0a0; opacity: 0.7; transform: translateX(10px);}
+
+        .stars { position: absolute; width: 100%; height: 100%; background: transparent; z-index: 1; pointer-events: none; }
+        .stars::after { content: ""; position: absolute; top: 0; left: 0; width: 2px; height: 2px; background: white; box-shadow: 20px 30px #fff, 40px 80px #fff, 80px 20px #fff, 120px 90px #fff, 180px 40px #fff, 220px 100px #fff, 300px 20px #fff, 350px 80px #fff, 50px 150px #fff, 100px 200px #fff, 200px 180px #fff, 280px 220px #fff, 340px 150px #fff, 500px 100px #fff, 600px 300px #fff, 800px 200px #fff, 700px 50px #fff, 900px 250px #fff; animation: twinkle 4s infinite alternate; }
+        @keyframes twinkle { 0% { opacity: 0.2; } 100% { opacity: 1; transform: scale(1.2);} }
+        .goodnight-text { font-family: var(--serif-font); font-size: clamp(30px, 6vw, 55px); color: #fff; z-index: 10; text-align: center; line-height: 1.6; padding: 20px; opacity: 0; transition: 3s ease-in; text-shadow: 0 0 20px rgba(255,255,255,0.5);}
+        .lantern { position: absolute; width: 30px; height: 42px; background: rgba(255, 200, 100, 0.9); border-radius: 6px; border-top-left-radius: 12px; border-top-right-radius: 12px; box-shadow: 0 0 30px 10px rgba(255, 150, 50, 0.7), inset 0 -5px 15px rgba(255, 100, 0, 0.9); pointer-events: none; animation: floatUp var(--duration) linear forwards; z-index: 5; opacity: 0;}
+        .lantern::after { content: ''; position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); width: 14px; height: 4px; background: #333; border-radius: 2px; }
+        @keyframes floatUp { 0% { transform: translateY(100vh) scale(0.5); opacity: 0; } 10% { opacity: 1; transform: translateY(80vh) scale(1) translateX(10px); } 50% { transform: translateY(40vh) scale(1.2) translateX(-10px); } 90% { opacity: 1; } 100% { transform: translateY(-20vh) scale(0.8) translateX(20px); opacity: 0; } }
+
+        @media (max-width: 768px) {
+            .side-panel { position: absolute; width: auto; padding-top: 20px;}
+            .side-left { left: 2%; }
+            .side-right { right: 2%; }
+            .polaroid { width: clamp(65px, 14vw, 100px); height: clamp(80px, 18vw, 120px); }
+            .center-panel { width: 100%; z-index: 5; background: rgba(255,230,235, 0.85); backdrop-filter: blur(8px); padding: 20px 5px; border-radius: 15px; margin-top: 15vh;}
+            .bot-scene { max-width: 280px; }
+            .draw-text { font-size: clamp(28px, 6vw, 40px); }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="audio-valam" loop>
+        <source src="valam.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="audio-tumhotoh" loop>
+        <source src="tum_ho_toh.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Global Hug & Kiss Overlays -->
+    <div class="hug-arm arm-left"></div>
+    <div class="hug-arm arm-right"></div>
+    <div class="hug-heart">💖</div>
+    
+    <div class="kiss-overlay">
+        <div class="kiss-fly-big">💋</div>
+        <div class="kiss-text">a forehead kiss as i promise to be with you forever and ever</div>
+    </div>
+
+    <div class="slide-screen" id="screen-question">
+        <div class="screen-content">
+            <div class="question-text" id="question-text">Do you love me ?</div>
+            <div class="btn-container" id="btn-container">
+                <button class="btn" onclick="handleYes()">Yes</button>
+                <button class="btn" onclick="handleNo()">No</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-gws">
+        <div class="screen-content">
+            <div class="gws-text">GET WELL SOON</div>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-main" style="padding: 0;">
+        <div class="falling-text-container" id="falling-container"></div>
+        
+        <div class="main-layout">
+            <div class="side-panel side-left">
+                <div class="vertical-rope"></div>
+                <div class="polaroid-col">
+                    <div class="polaroid pin-left"><div class="silver-clip-side"></div><img src="left1.jpg" alt="pic" onerror="this.src='https://placehold.co/200x250/ccc/555?text=Photo'"></div>
+                    <div class="polaroid pin-left"><div class="silver-clip-side"></div><img src="left2.jpg" alt="pic" onerror="this.src='https://placehold.co/200x250/ccc/555?text=Photo'"></div>
+                    <div class="polaroid pin-left"><div class="silver-clip-side"></div><img src="left3.jpg" alt="pic" onerror="this.src='https://placehold.co/200x250/ccc/555?text=Photo'"></div>
+                </div>
+            </div>
+
+            <div class="center-panel">
+                <div class="bot-scene">
+                    <div class="anim-bot" id="anim-bot">👦</div>
+                    <div class="anim-crayon" id="anim-crayon">✏️</div>
+                    <div class="draw-text" id="draw-text">i love you</div>
+                </div>
+                <div class="typewriter-wrapper">
+                    <div id="typewriter-text"></div>
+                </div>
+                <button class="btn btn-solid-pink" id="main-next" onclick="transitionToMessage()">Next</button>
+            </div>
+
+            <div class="side-panel side-right">
+                <div class="vertical-rope"></div>
+                <div class="polaroid-col">
+                    <div class="polaroid pin-right"><div class="silver-clip-side"></div><img src="right1.jpg" alt="pic" onerror="this.src='https://placehold.co/200x250/ccc/555?text=Photo'"></div>
+                    <div class="polaroid pin-right"><div class="silver-clip-side"></div><img src="right2.jpg" alt="pic" onerror="this.src='https://placehold.co/200x250/ccc/555?text=Photo'"></div>
+                    <div class="polaroid pin-right"><div class="silver-clip-side"></div><img src="right3.jpg" alt="pic" onerror="this.src='https://placehold.co/200x250/ccc/555?text=Photo'"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-message">
+        <div class="screen-content">
+            <div class="saiyaara-container" id="saiyaara-anim">
+                <div class="saiyaara-line line-1">Saiyaara bhe ho sailor bhe ho ..</div>
+                <div class="saiyaara-line line-2">sab chordke mera hath toh pakad ..</div>
+                <div class="saiyaara-line line-3">na chordne dunga na tereko tutne dunga ..</div>
+            </div>
+            <div class="i-love-you">I LOVE YOU BEBO</div>
+            
+            <div class="action-row" id="action-row">
+                <a href="tel:8076244978" class="btn">📞 Call me now</a>
+                <button class="btn btn-pink" onclick="sendHug()">🫂 Send a hug back</button>
+                <button class="btn btn-pink" onclick="sendKiss()">💌 Open me</button>
+            </div>
+            <button class="btn" onclick="initScratch(); nextSlideCustom('screen-message', 'screen-scratch', 'translateX(-100%)')">Next</button>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-scratch">
+        <div class="scratch-behind">
+            <h2>Only peace, love, and my Bebo left.</h2>
+            <p>I am here to wipe away everything bad.</p>
+        </div>
+        <canvas id="scratch-canvas"></canvas>
+        <button class="btn btn-solid-pink" id="scratch-next" onclick="nextSlideCustom('screen-scratch', 'screen-hold', 'translateY(-100%)')">Next</button>
+    </div>
+
+    <div class="slide-screen" id="screen-hold">
+        <div class="screen-content">
+            <div class="hold-hidden-text" id="hold-text">I'm holding your hand.<br>You are never alone.</div>
+            <div class="thumb-icon" id="thumb-print">👆</div>
+            <div class="hold-instruction" id="hold-inst">I know I can't be there physically right now... but press and hold your thumb here.</div>
+            <button class="btn btn-solid-pink" id="hold-next" style="display:none;" onclick="nextSlideCustom('screen-hold', 'screen-breathe', 'translateY(-100%)')">Next</button>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-breathe">
+        <div class="screen-content">
+            <div class="breathe-circle" id="breathe-circle">Breathe in...</div>
+            <div style="text-align: center; font-size: clamp(18px, 4vw, 22px); margin-bottom: 30px;">Relax those shoulders... I've got you.</div>
+            <button class="btn" onclick="nextSlideCustom('screen-breathe', 'screen-meter', 'translateX(-100%)')">I feel better</button>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-meter">
+        <div class="screen-content">
+            <h2 class="meter-title" id="meter-title">How much do you think I love you?</h2>
+            <div class="meter-container">
+                <span id="meter-value">0%</span>
+                <input type="range" id="love-slider" min="0" max="100" value="0" oninput="updateMeter()">
+            </div>
+            <button class="btn btn-solid-pink" id="meter-next" style="display:none;" onclick="nextSlideCustom('screen-meter', 'screen-checklist', 'translateX(-100%)')">Next</button>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-checklist">
+        <div class="screen-content">
+            <div class="check-title">Before you sleep...</div>
+            <div class="checklist-box">
+                <label class="check-item"><input type="checkbox" onchange="checkList()"><span class="check-text">I took my medicine</span></label>
+                <label class="check-item"><input type="checkbox" onchange="checkList()"><span class="check-text">I drank water</span></label>
+                <label class="check-item"><input type="checkbox" onchange="checkList()"><span class="check-text">I promise to stop overthinking for tonight</span></label>
+                <label class="check-item"><input type="checkbox" onchange="checkList()"><span class="check-text">I know my boy loves me infinitely</span></label>
+            </div>
+            <button class="btn btn-solid-pink" id="sleep-btn" style="display:none;" onclick="goSleep()">Okay, I will sleep now</button>
+        </div>
+    </div>
+
+    <div class="slide-screen" id="screen-night">
+        <div class="screen-content">
+            <div class="stars"></div>
+            <div class="goodnight-text" id="goodnight-msg">Goodnight my love.<br>Close your eyes, I'm right beside you.</div>
+        </div>
+    </div>
+
+    <script>
+        let step = 1;
+        const audioValam = document.getElementById('audio-valam');
+        const audioTum = document.getElementById('audio-tumhotoh');
+
+        // Fix Audio Repeat natively
+        audioValam.addEventListener('ended', function() { this.currentTime = 0; this.play(); }, false);
+        audioTum.addEventListener('ended', function() { this.currentTime = 0; this.play(); }, false);
+
+        function handleNo() {
+            const q = document.getElementById('question-text');
+            const b = document.getElementById('btn-container');
+            if (step === 1) {
+                q.innerText = "then dont access ... this is for the love of my life only .. ";
+                b.style.display = "none";
+            } else if (step === 2) {
+                q.innerText = "start again ...";
+                setTimeout(() => { step = 1; q.innerText = "Do you love me ?"; }, 1500);
+            }
+        }
+
+        function handleYes() {
+            // Unblock audio play policy by calling it during click
+            if(audioValam.paused) audioValam.play().catch(e => console.log("Audio needs user interaction first."));
+            
+            const q = document.getElementById('question-text');
+            if (step === 1) {
+                q.innerText = "are u sure ?";
+                step = 2;
+            } else if (step === 2) {
+                q.innerText = "i love you more tho !";
+                document.getElementById('btn-container').style.display = "none";
+                setTimeout(() => {
+                    // Slide DOWN to GWS
+                    nextSlideCustom('screen-question', 'screen-gws', 'translateY(100%)');
+                    setTimeout(() => {
+                        // Slide UP to Main
+                        nextSlideCustom('screen-gws', 'screen-main', 'translateY(-100%)');
+                        setTimeout(initMainPage, 1000);
+                    }, 2500);
+                }, 1500);
+            }
+        }
+
+        function nextSlideCustom(currentId, nextId, currentExitTransform) {
+            document.getElementById(currentId).style.transform = currentExitTransform;
+            document.getElementById(nextId).style.transform = 'translate(0, 0)';
+        }
+
+        function initMainPage() {
+            // Fall text background
+            const container = document.getElementById('falling-container');
+            for (let i = 0; i < 50; i++) {
+                let item = document.createElement('div');
+                item.classList.add('fall-item');
+                item.innerText = 'love u';
+                item.style.left = Math.random() * 100 + 'vw';
+                item.style.animationDuration = (Math.random() * 5 + 4) + 's';
+                item.style.animationDelay = (Math.random() * 5) + 's';
+                item.style.fontSize = (Math.random() * 15 + 15) + 'px';
+                container.appendChild(item);
+            }
+
+            // Boy drawing animation
+            setTimeout(() => {
+                const bot = document.getElementById('anim-bot');
+                const crayon = document.getElementById('anim-crayon');
+                const drawText = document.getElementById('draw-text');
+                crayon.style.opacity = '1';
+                setTimeout(() => { bot.style.opacity = '1'; bot.style.left = '-10px'; }, 500);
+                setTimeout(() => { bot.style.left = '35px'; }, 1500);
+                setTimeout(() => {
+                    bot.style.transition = crayon.style.transition = drawText.style.transition = 'all 2s linear';
+                    drawText.style.borderRight = '2px solid var(--draw-color)';
+                    bot.style.left = '200px'; crayon.style.left = '200px'; drawText.style.width = '170px';
+                }, 2800);
+                setTimeout(() => {
+                    drawText.style.borderRight = 'transparent';
+                    /* Fade out the boy and crayon so the text is fully visible */
+                    bot.style.opacity = '0';
+                    crayon.style.opacity = '0';
+                    typeWriter();
+                }, 5000);
+            }, 500);
+        }
+
+        const msg = "i told u to take care of yourself .. huh dumboo .. medicine taken .. sleep for few hours then study .. uhm just a small gesture to make u happy .. i hope so little bit of happiness in your heart .. i know you are facing many problems first the satyam then the heart and brain thing stuck in love .. and now in this situation .. i can understand the pain you are going through .. i am always available for you .. just a call away bbg ..";
+        let ti = 0;
+        function typeWriter() {
+            if (ti < msg.length) {
+                document.getElementById("typewriter-text").innerHTML += msg.charAt(ti);
+                ti++;
+                setTimeout(typeWriter, 35);
+            } else {
+                setTimeout(() => { 
+                    document.getElementById('main-next').classList.add('show-next-btn'); 
+                }, 500);
+            }
+        }
+
+        function transitionToMessage() {
+            // Audio Crossfade: Valam out, Tum Ho Toh in
+            let vol = 1.0;
+            audioTum.volume = 0;
+            audioTum.play().catch(e=>console.log(e));
+            
+            const fade = setInterval(() => {
+                if (vol > 0.1) {
+                    vol -= 0.1;
+                    audioValam.volume = vol;
+                    audioTum.volume = 1.0 - vol;
+                } else {
+                    clearInterval(fade);
+                    audioValam.pause();
+                    audioTum.volume = 1.0;
+                }
+            }, 200);
+
+            // Slide LEFT to Message
+            nextSlideCustom('screen-main', 'screen-message', 'translateX(-100%)');
+            
+            // Trigger popup animations for text (Targeting the whole screen instead of just the top container)
+            setTimeout(() => {
+                document.getElementById('screen-message').classList.add('animate-saiyaara');
+            }, 800);
+        }
+
+        function sendHug() {
+            document.body.classList.add('hugging');
+            setTimeout(() => { document.body.classList.remove('hugging'); }, 3000);
+        }
+        function sendKiss() {
+            document.body.classList.add('kissing-active');
+            setTimeout(() => { document.body.classList.remove('kissing-active'); }, 4000);
+        }
+
+        function initScratch() {
+            const canvas = document.getElementById('scratch-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            ctx.fillStyle = '#121212';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = "bold 26px Poppins";
+            ctx.fillStyle = "#888"; // Brighter text for better visibility
+            ctx.textAlign = "center";
+            ctx.fillText("Overthinking", canvas.width/2, canvas.height * 0.3);
+            ctx.fillText("Stress", canvas.width/2, canvas.height * 0.5);
+            ctx.fillText("Pain", canvas.width/2, canvas.height * 0.7);
+            ctx.font = "18px Poppins";
+            ctx.fillStyle = "#ccc";
+            ctx.fillText("Rub the screen to erase the pain", canvas.width/2, canvas.height - 80);
+
+            let isDrawing = false;
+            let scratchedPixels = 0;
+
+            function scratch(x, y) {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.beginPath();
+                ctx.arc(x, y, 40, 0, Math.PI * 2);
+                ctx.fill();
+                scratchedPixels++;
+                if(scratchedPixels > 100) { document.getElementById('scratch-next').classList.add('show-next-btn'); }
+            }
+
+            canvas.addEventListener('mousedown', () => isDrawing = true);
+            canvas.addEventListener('mouseup', () => isDrawing = false);
+            canvas.addEventListener('mousemove', (e) => { if(isDrawing) scratch(e.clientX, e.clientY); });
+            canvas.addEventListener('touchstart', () => isDrawing = true);
+            canvas.addEventListener('touchend', () => isDrawing = false);
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault(); 
+                if(isDrawing) scratch(e.touches[0].clientX, e.touches[0].clientY);
+            }, {passive: false});
+        }
+
+        const thumb = document.getElementById('thumb-print');
+        let holdTimer;
+        let vibeInterval;
+        
+        function startHold(e) {
+            e.preventDefault();
+            document.getElementById('screen-hold').classList.add('holding');
+            document.getElementById('hold-inst').style.opacity = '0';
+            document.getElementById('hold-text').style.opacity = '1';
+            
+            // Heartbeat Vibration pattern if supported
+            if(navigator.vibrate) {
+                navigator.vibrate([100, 100, 100]); // initial beat
+                vibeInterval = setInterval(() => {
+                    navigator.vibrate([100, 100, 100]);
+                }, 1000); // loops every second
+            }
+            
+            holdTimer = setTimeout(() => {
+                document.getElementById('hold-next').classList.add('show-next-btn');
+            }, 3000);
+        }
+        function endHold(e) {
+            e.preventDefault();
+            document.getElementById('screen-hold').classList.remove('holding');
+            document.getElementById('hold-inst').style.opacity = '1';
+            document.getElementById('hold-text').style.opacity = '0';
+            clearTimeout(holdTimer);
+            if(navigator.vibrate) navigator.vibrate(0);
+            clearInterval(vibeInterval);
+        }
+        thumb.addEventListener('touchstart', startHold);
+        thumb.addEventListener('touchend', endHold);
+        thumb.addEventListener('mousedown', startHold);
+        thumb.addEventListener('mouseup', endHold);
+
+        setInterval(() => {
+            const b = document.getElementById('breathe-circle');
+            if(b.innerText === "Breathe in...") b.innerText = "Breathe out...";
+            else b.innerText = "Breathe in...";
+        }, 4000);
+
+        let meterBroken = false;
+        function updateMeter() {
+            const slider = document.getElementById('love-slider');
+            const valText = document.getElementById('meter-value');
+            const meterTitle = document.getElementById('meter-title');
+            
+            valText.innerText = slider.value + '%';
+            
+            if (!meterBroken && slider.value >= 100 && slider.max == 100) {
+                meterBroken = true;
+                slider.max = 1000;
+                slider.classList.add('broken-slider');
+                meterTitle.innerText = "Wait... what?! Keep going! 💖";
+                valText.style.color = 'var(--draw-color)';
+                valText.style.textShadow = '0 0 10px rgba(255,77,109,0.5)';
+                triggerHeartExplosion();
+                
+                setTimeout(() => {
+                    document.getElementById('meter-next').classList.add('show-next-btn');
+                }, 2000);
+            }
+            
+            if (slider.value == 1000) {
+                meterTitle.innerText = "1000%!! You broke the meter! 🥰";
+                valText.style.transform = 'scale(1.3)';
+            } else {
+                valText.style.transform = 'scale(1)';
+            }
+        }
+
+        function triggerHeartExplosion() {
+            const container = document.getElementById('screen-meter');
+            for(let i=0; i<40; i++) {
+                let heart = document.createElement('div');
+                heart.innerHTML = '❤️';
+                heart.classList.add('floating-heart');
+                heart.style.left = '50%';
+                heart.style.top = '60%';
+                
+                let dx = (Math.random() - 0.5) * 400 + 'px';
+                let dy = (Math.random() - 0.5) * -600 - 100 + 'px'; // mostly up
+                let rot = (Math.random() - 0.5) * 360 + 'deg';
+                
+                heart.style.setProperty('--dx', dx);
+                heart.style.setProperty('--dy', dy);
+                heart.style.setProperty('--rot', rot);
+                heart.style.animation = `floatHeartBurst 2s ease-out forwards`;
+                
+                container.appendChild(heart);
+                setTimeout(() => heart.remove(), 2000);
+            }
+        }
+
+        function checkList() {
+            const boxes = document.querySelectorAll('input[type="checkbox"]');
+            let allChecked = true;
+            boxes.forEach(b => { if(!b.checked) allChecked = false; });
+            if(allChecked) {
+                document.getElementById('sleep-btn').classList.add('show-next-btn');
+            } else {
+                document.getElementById('sleep-btn').classList.remove('show-next-btn');
+                document.getElementById('sleep-btn').style.display = 'none';
+            }
+        }
+
+        function goSleep() {
+            nextSlideCustom('screen-checklist', 'screen-night', 'translateY(-100%)');
+            
+            // Fade out Tum Ho Toh
+            let vol = 1.0;
+            const fade = setInterval(() => {
+                if (vol > 0.1) { vol -= 0.1; audioTum.volume = vol; } 
+                else { clearInterval(fade); audioTum.pause(); }
+            }, 300);
+            
+            setTimeout(() => { document.getElementById('goodnight-msg').style.opacity = '1'; }, 1000);
+            
+            // Start Auto Lanterns
+            setInterval(spawnLantern, 1500);
+        }
+
+        function spawnLantern() {
+            const nightScreen = document.getElementById('screen-night');
+            const lantern = document.createElement('div');
+            lantern.classList.add('lantern');
+            lantern.style.left = Math.random() * 90 + 5 + 'vw';
+            
+            const duration = Math.random() * 10 + 8; // 8 to 18 seconds
+            lantern.style.setProperty('--duration', duration + 's');
+            
+            nightScreen.appendChild(lantern);
+            setTimeout(() => { lantern.remove(); }, duration * 1000);
+        }
+    </script>
+</body>
+</html>
